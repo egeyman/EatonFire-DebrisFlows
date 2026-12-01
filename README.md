@@ -5,4 +5,4 @@ Access the webmap at:
 https://egeyman.github.io/EatonFire-DebrisFlows/
 
 The full dataset can be downloaded at:
-https://doi.org/10.5281/zenodo.15993545
+https://doi.org/10.5281/zenodo.17836579

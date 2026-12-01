@@ -15,7 +15,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <!-- Leaflet CSS -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <!-- Latex-like font -->
 <link href="https://fonts.googleapis.com/css2?family=Latin+Modern+Roman&display=swap" rel="stylesheet">
 
@@ -34,7 +34,7 @@
   .sidebar {
     position: absolute;
     top: 0; right: 0;
-    width: 350px; height: 100%;
+    width: 350px; height: calc(100% - 40px);   /* minus the 20px top + bottom padding, so the panel ends at the window bottom */
     padding: 20px; padding-right: 3em;
     background: #f9f9f9;
     box-shadow: -2px 0 5px rgba(0,0,0,0.1);
@@ -64,8 +64,18 @@
   h3 { margin-top: 1.2em; font-size: 1.05em; color: #222; }
   p { font-size: 0.95em; margin-bottom: 1em; }
 
+  .probe-btn a { display: flex !important; align-items: center; justify-content: center; }
+  .probe-btn a.active { background: #222; }
+  .probe-btn a.active svg { stroke: #fff; }
+  .leaflet-container.probing { cursor: crosshair; }
+  .probe-panel { background: rgba(255,255,255,0.95); padding: 8px 10px; border-radius: 6px;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.4); font: 13px/1.4 Arial, sans-serif; min-width: 190px; }
+  .probe-panel .pv-title { font-weight: bold; margin-bottom: 4px; }
+  .probe-panel .pv-row { display: flex; justify-content: space-between; gap: 12px; }
+  .probe-panel .pv-val { font-family: Consolas, monospace; font-weight: bold; }
+  .probe-panel .pv-note { color: #555; font-size: 11px; margin-top: 4px; }
   .opacity-control {
-    position: absolute; bottom: 20px; left: 20px;
+    position: absolute; top: 10px; left: 56px;   /* upper left, right of the zoom and value buttons */
     background: rgba(255,255,255,0.9);
     padding: 6px 10px; border-radius: 6px;
     font-family: 'Latin Modern Roman', 'Times New Roman', serif;
@@ -74,6 +84,7 @@
     z-index: 1500;
   }
   .opacity-control input { width: 120px; }
+  .leaflet-bottom.leaflet-left .probe-panel { margin-left: 20px; margin-bottom: 20px; }
 
   .info.legend {
     background: white; padding: 8px; border-radius: 8px;
@@ -86,14 +97,25 @@
     text-align: center; margin-right: 8px; font-weight: bold;
   }
   .colorbar {
-    width: 18px; height: 150px;
+    width: 18px; height: 90px;
     background: linear-gradient(to top, #ca0020, #f7f7f7, #0571b0);
     border: 1px solid #999;
   }
   .legend-labels {
     display: flex; flex-direction: column; justify-content: space-between;
-    height: 150px; margin-left: 6px;
+    height: 90px; margin-left: 6px;
   }
+  .range-switch { margin-top: 8px; border-top: 1px solid #ddd; padding-top: 6px; }
+  .range-switch .range-title { font-weight: bold; margin-bottom: 3px; }
+  .range-switch .range-buttons { display: flex; gap: 3px; }
+  .range-switch button {
+    font: inherit; font-size: 12px; padding: 2px 7px; cursor: pointer;
+    border: 1px solid #999; border-radius: 4px; background: #fff; color: #333;
+  }
+  .range-switch button.active { background: #333; color: #fff; border-color: #333; }
+  .smooth-note { margin-top: 4px; font-size: 11px; color: #444; display: flex; align-items: center; gap: 4px; }
+  .smooth-note[hidden] { display: none; }
+  .nd-swatch { display: inline-block; width: 12px; height: 12px; background: #737373; border: 1px solid #555; }
 </style>
 </head>
 <body>
@@ -104,31 +126,34 @@
   <h1>Topographic changes following the Eaton Fire, Los Angeles</h1>
     <h2>Constraints on post-fire sediment mobilization from repeat airborne lidar.</h2>
 
-    <h3>Contact</h3>
-    <p>Emily C. Geyman<br>
-    California Institute of Technology<br>
-    <a href="mailto:egeyman@caltech.edu">egeyman@caltech.edu</a></p>
-
     <h3>Motivation and background</h3>
     <p>In early January 2025, the Eaton Fire burned approximately 14,000 acres across the steep hillslopes of the San Gabriel Mountains and the residential communities in Altadena, Pasadena, and Sierra Madre (Los Angeles County). An estimated 23,000 people live in neighborhoods within the burned area. Tens of thousands more live in areas that were not directly burned, but are vulnerable to post-wildfire debris flows. There is need to develop predictive tools to forecast post-wildfire debris flow hazards before they happen.</p>
     <p>Currently, our ability to predict debris flow hazards is stymied by an unanswered question about how these turbulent flows are fueled. Are debris flows sourced from fluid-driven entrainment of hillslope soils, or from the piles of loose sediment that fill channels during wildfire? Here, we differentiate between these two hypotheses through repeat mapping of the burn area with high-resolution lidar.</p>
-    <p>By matching lidar-measured erosional volumes in the burned mountain catchments to depositional volumes in the debris basins positioned at the catchment outlets, we are able to close the sediment budget of the fire–flood cycle from source to sink. This attribution reveals that debris flows were sourced almost entirely from the loose sediment that filled the channel networks (as a dry-ravel process) during and immediately following the wildfire.</p>
+    <p>By matching lidar-measured erosional volumes in the burned mountain catchments to depositional volumes in the debris basins positioned at the catchment outlets, we could close the sediment budget of the fire–flood cycle from source to sink. This attribution reveals that debris flows were sourced predominantly from the loose sediment that filled the channel networks (as a dry-ravel process) during and immediately following the wildfire.</p>
     <p>This analysis suggests that, in steep and rocky landscapes such as the San Gabriel Mountains, post-fire inventories of sediment loading in channel networks could be used to generate quantitative predictions for debris flow volumes before the destructive debris flows occur.</p>
 
     <h3>About the map</h3>
-    <p>This map allows you to explore the lidar-reconstructed surface elevation changes in the Eaton Fire burn area during two stages: (i) pre-fire to post-fire, and (ii) post-fire to post-storm. Use the layer switcher to toggle datasets, and adjust the slider to change transparency. </p>
+    <p>This map allows you to explore the lidar-reconstructed surface elevation changes in the Eaton Fire burn area during three stages: (i) pre-fire to post-fire, (ii) post-fire to post-storm, and (iii) the subsequent year of storms (February 20, 2025 to February 2, 2026). Use the layer switcher to toggle datasets, adjust the slider to change transparency, and use the buttons under the color bar to change its range (&plusmn;1 or &plusmn;3 m). Click the crosshair button under the zoom buttons to read the elevation-change value under the cursor.</p>
 
 
     <h3>Additional details</h3>
 <p><b>Survey dates:</b></p>
 <ul>
   <li>
+    <i>Pre-fire:</i> October 2023<br>
+    This <a href="https://portal.opentopography.org/usgsDataset?dsid=CA_LosAngeles_1_B23" target="_blank">survey</a> was collected by the U.S. Geological Survey 3D Elevation Program (3DEP, project CA LosAngeles B23).
+  </li>
+  <li>
     <i>Post-fire, pre-rainstorm:</i> January 21, 2025<br>
-    This <a href="https://portal.opentopography.org/raster?opentopoID=OTSDEM.012025.6340.1" target="_blank">survey</a> was sponsored by ALERTCalifornia (UC San Diego) and flown by NV5 Geospatial.
+    This <a href="https://portal.opentopography.org/raster?opentopoID=OTSDEM.012025.6340.1" target="_blank">survey</a> was sponsored by ALERTCalifornia (UC San Diego) and flown by NV5 Geospatial. The point cloud data are available <a href="https://doi.org/10.34946/D6XK5X" target="_blank">here</a>.
   </li>
   <li>
     <i>Post-rainstorm:</i> February 20, 2025<br>
     This survey was made possible by a rapid-response grant from the National Center for Airborne Laser Mapping (<a href="https://ncalm.cive.uh.edu/ncalm-now" target="_blank">NCALM NOW</a>).
+  </li>
+  <li>
+    <i>One year after the fire:</i> February 2, 2026<br>
+    This lidar survey was collected by the Yurok Tribe Fisheries Department Design and Technical Services Program (YT TSP) for the California Geological Survey (CGS). The subsequent-storms map is aligned to the February 2025 survey on stable terrain.
   </li>
 </ul>
     <p>The major debris-flow-producing rainstorm occurred on February 13, 2025.</p>
@@ -149,7 +174,12 @@
   E.C.G. was supported by the National Science Foundation Graduate Research Fellowships Program (GRFP) and the Fannie and John Hertz Foundation. 
   Thank you to Harrison Martin for guidance on making web maps.
 </p>
-.
+
+    <h3>Contact</h3>
+    <p>Emily C. Geyman<br>
+    California Institute of Technology<br>
+    <a href="mailto:egeyman@caltech.edu">egeyman@caltech.edu</a></p>
+    <div style="height: 3em;"></div>   <!-- extra space so the bottom of the sidebar is not cut off -->
     
   </div>
 
@@ -161,7 +191,7 @@
   <input type="range" id="opacityRange" min="0" max="100" value="100">
 </div>
 
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   var map = L.map('map', { zoomControl: true, attributionControl: true });
 
@@ -176,26 +206,51 @@
     attribution: '© Emily Geyman'
   });
 
-  var lidarCB = L.tileLayer('lidar_dz_CB/{z}/{x}/{y}.png', {
-    minZoom: 0, maxZoom: 20, maxNativeZoom: 17, opacity: 1,
+  // Color-bar range: each dz layer has one pre-rendered tile set per range,
+  // in lidar_dz_XX/pm1m and pm3m (color ramp clipped at +/-1 or 3 m; the +/-2 m set was dropped to keep the site under 1 GB).
+  // Small interior no-data holes (all < 1 ha) are filled by interpolation in these tiles, for display only.
+  // baSmooth: pre-fire to post-fire layer as published (smoothed, sigma 0.75 + 1 m) or unsmoothed (lidar_dz_BA_unsmoothed:
+  // 1 m cell mean of the per-point change at each 2023 ground point, no smoothing or gap filling; dark grey = no 2023 ground point).
+  // s4: four-epoch reconciled maps (lidar_dz_{BA,CB,DC}_S4, values/*_S4; A, B, C, D jointly reconciled in the B frame,
+  // hillslope artifact blobs that reverse between periods removed, per-catchment mass balance kept, C->D hillslope mode at 0)
+  // or the original maps (s4 = false). The webmap shows only the S4 maps (no switch buttons since 30 Nov 2026); the unsmoothed
+  // and original layers stay on disk and in this code but are not offered.
+  var dzRange = 3, baSmooth = true, s4 = true;
+  function dzUrl(period) {
+    var folder = 'lidar_dz_' + period + (period === 'BA' && !baSmooth ? '_unsmoothed' : (s4 ? '_S4' : ''));
+    return folder + '/pm' + dzRange + 'm/{z}/{x}/{y}.png';
+  }
+
+  var lidarCB = L.tileLayer(dzUrl('CB'), {
+    minZoom: 0, maxZoom: 20, minNativeZoom: 12, maxNativeZoom: 17, opacity: 1,
     attribution: '© Emily Geyman'
   }).addTo(map);
 
-  var lidarBA = L.tileLayer('lidar_dz_BA/{z}/{x}/{y}.png', {
-    minZoom: 0, maxZoom: 20, maxNativeZoom: 17, opacity: 1,
+  var lidarBA = L.tileLayer(dzUrl('BA'), {
+    minZoom: 0, maxZoom: 20, minNativeZoom: 12, maxNativeZoom: 17, opacity: 1,
+    attribution: '© Emily Geyman'
+  });
+
+  // C->D (Feb 20 2025 -> Feb 02 2026): co-registered on stable ground only (no debris-basin mass-balance constraint)
+  var lidarDC = L.tileLayer(dzUrl('DC'), {
+    minZoom: 0, maxZoom: 20, minNativeZoom: 12, maxNativeZoom: 17, opacity: 1,
     attribution: '© Emily Geyman'
   });
 
   lidarBA.on('add', () => lidarBA.bringToFront());
   lidarCB.on('add', () => lidarCB.bringToFront());
+  lidarDC.on('add', () => lidarDC.bringToFront());
 
   var baseMaps = {
-    "Pre-fire to post-fire": lidarBA,
-    "Post-fire to post-storm": lidarCB,
+    "Pre-fire to post-fire<br>(Oct 2023 to Jan 21 2025)": lidarBA,
+    "Post-fire to post-storm<br>(Jan 21 2025 to Feb 20 2025)": lidarCB,
+    "Subsequent storms<br>(Feb 20 2025 to Feb 02 2026)": lidarDC,
     "Hillshade only": hillshade
   };
 
-  var layerControl = L.control.layers(baseMaps, {}, { collapsed: false, position: 'topleft' }).addTo(map);
+  // Layers are checkboxes (overlays) so each can be switched off, but only one is shown at a time:
+  // ticking one switches off the one that was on (see the overlayadd handler below).
+  var layerControl = L.control.layers({}, baseMaps, { collapsed: false, position: 'topleft' }).addTo(map);
 
   var layerControlContainer = layerControl.getContainer();
   var title = document.createElement("div");
@@ -207,7 +262,17 @@
       xmax = -13129637.2445, ymax = 4065167.0671;
   var southWest = L.CRS.EPSG3857.unproject(L.point(xmin, ymin));
   var northEast = L.CRS.EPSG3857.unproject(L.point(xmax, ymax));
-  map.fitBounds(L.latLngBounds(southWest, northEast));
+  // Initial view: fit the survey extent into the part of the map not covered by the controls (left) and the sidebar (right).
+  // zoomSnap 0.25 for this fit only, so the burn area fills the visible map at any window size.
+  (function () {
+    var sb = document.getElementById('sidebar');
+    var right = (sb && !sb.classList.contains('collapsed') ? sb.offsetWidth : 0) + 20;
+    map.options.zoomSnap = 0.25;
+    // extent of the dz rasters (lidar footprint of the burn area), WGS84
+    var dzBounds = L.latLngBounds([34.1715561, -118.1561324], [34.2370267, -118.0246485]);
+    map.fitBounds(dzBounds, { paddingTopLeft: [300, 20], paddingBottomRight: [right, 20] });
+    map.options.zoomSnap = 1;
+  })();
 
   // === Opacity control ===
   var activeOverlay = lidarCB;
@@ -217,12 +282,22 @@
     if (activeOverlay) activeOverlay.setOpacity(this.value/100);
   });
 
-  // Listen for base layer change instead of overlayadd/remove
-  map.on('baselayerchange', function(e) {
+  // One layer at a time: switching a layer on switches the others off; switching it off leaves only the satellite basemap.
+  var exclusiveLayers = [lidarBA, lidarCB, lidarDC, hillshade];
+  // Leaflet reads every checkbox when one is clicked, so untick the others first (capture phase runs before its handler).
+  layerControl.getContainer().addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t.tagName !== 'INPUT' || !t.checked) return;
+    layerControl.getContainer().querySelectorAll('input').forEach(function (i) { if (i !== t) i.checked = false; });
+  }, true);
+  map.on('overlayadd', function(e) {
+    exclusiveLayers.forEach(function (l) { if (l !== e.layer && map.hasLayer(l)) map.removeLayer(l); });
     activeOverlay = e.layer;
     document.getElementById('opacityRange').value = Math.round((activeOverlay.options.opacity || 1)*100);
-    if (e.layer === lidarBA) lidarBA.bringToFront();
-    if (e.layer === lidarCB) lidarCB.bringToFront();
+    e.layer.bringToFront();
+  });
+  map.on('overlayremove', function(e) {
+    if (activeOverlay === e.layer) activeOverlay = null;
   });
 
   const sidebar = document.getElementById('sidebar');
@@ -235,15 +310,184 @@
     var div = L.DomUtil.create('div', 'info legend');
     div.innerHTML =
       '<div class="legend-scale">' +
-        '<div class="legend-title">Surface elevation change [m]</div>' +
+        '<div class="legend-title">Elevation<br>change [m]</div>' +
         '<div class="colorbar"></div>' +
         '<div class="legend-labels">' +
-          '<div>+3</div><div>0</div><div>-3</div>' +
+          '<div id="lblTop">+3</div><div>0</div><div id="lblBot">-3</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="range-switch">' +
+        '<div class="range-title">Color bar range</div>' +
+        '<div class="range-buttons">' +
+          '<button type="button" data-r="1">&plusmn;1 m</button>' +
+          '<button type="button" data-r="3" class="active">&plusmn;3 m</button>' +
+        '</div>' +
+      '</div>' +
       '</div>';
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+    div.querySelectorAll('button[data-r]').forEach(function (b) {
+      b.addEventListener('click', function () { setDzRange(+b.dataset.r); });
+    });
+    div.querySelectorAll('button[data-s]').forEach(function (b) {
+      b.addEventListener('click', function () { setBaSmooth(b.dataset.s === '1'); });
+    });
+    div.querySelectorAll('button[data-v]').forEach(function (b) {
+      b.addEventListener('click', function () { setS4(b.dataset.v === '1'); });
+    });
     return div;
   };
   colorbar.addTo(map);
+
+  function setDzRange(r) {
+    dzRange = r;
+    lidarBA.setUrl(dzUrl('BA'));
+    lidarCB.setUrl(dzUrl('CB'));
+    lidarDC.setUrl(dzUrl('DC'));
+    document.getElementById('lblTop').textContent = '+' + r;
+    document.getElementById('lblBot').textContent = '-' + r;
+    document.querySelectorAll('.range-switch button[data-r]').forEach(function (b) {
+      b.classList.toggle('active', +b.dataset.r === r);
+    });
+  }
+
+  function setS4(on) {
+    s4 = on;
+    lidarBA.setUrl(dzUrl('BA'));
+    lidarCB.setUrl(dzUrl('CB'));
+    lidarDC.setUrl(dzUrl('DC'));
+    document.querySelectorAll('.range-switch button[data-v]').forEach(function (b) {
+      b.classList.toggle('active', (b.dataset.v === '1') === on);
+    });
+    refreshProbe();
+  }
+
+  function setBaSmooth(on) {
+    baSmooth = on;
+    lidarBA.setUrl(dzUrl('BA'));
+    document.querySelectorAll('.range-switch button[data-s]').forEach(function (b) {
+      b.classList.toggle('active', (b.dataset.s === '1') === on);
+    });
+    document.getElementById('smoothNote').hidden = on;
+    if (!on && activeOverlay !== lidarBA) { map.addLayer(lidarBA); }   // show the layer being switched
+    refreshProbe();
+  }
+
+  // === Value probe ===
+  // Numerical dz values (the same 1 m values the color tiles show, in mm) are stored in 1 km x 1 km chunks
+  // values/{BA,CB,DC}/<E>_<N>.js (UTM zone 11N, EPSG:6340), loaded on demand with <script> tags so this also works
+  // when the page is opened from disk. Small interior data gaps (< 1 ha) hold interpolated values, as in the tiles.
+  var dzChunks = { BA: {}, CB: {}, DC: {}, BAu: {}, BA_S4: {}, CB_S4: {}, DC_S4: {} };   // BAu = unsmoothed pre-fire to post-fire; *_S4 = reconciled
+  window.dzChunk = function (p, E, N, x0, y0, nc, nr, b64) {
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()
+      .then(function (buf) { dzChunks[p][E + '_' + N] = { x0: x0, y0: y0, nc: nc, nr: nr, v: new Int16Array(buf) }; refreshProbe(); });
+  };
+  function getChunk(p, E, N) {
+    var k = E + '_' + N, c = dzChunks[p][k];
+    if (c) return c;
+    dzChunks[p][k] = 'loading';
+    var s = document.createElement('script');
+    s.src = 'values/' + p + '/' + k + '.js';
+    s.onerror = function () { dzChunks[p][k] = 'none'; refreshProbe(); };
+    document.head.appendChild(s);
+    return 'loading';
+  }
+  // WGS84/GRS80 lat-lon -> UTM zone 11N (no datum shift, matching how the tiles were drawn)
+  function toUTM11(lat, lon) {
+    var a = 6378137, f = 1 / 298.257222101, k0 = 0.9996, d = Math.PI / 180;
+    var e2 = f * (2 - f), ep2 = e2 / (1 - e2), e4 = e2 * e2, e6 = e4 * e2;
+    var phi = lat * d, s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+    var N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = c * (lon + 117) * d;
+    var M = a * ((1 - e2/4 - 3*e4/64 - 5*e6/256) * phi - (3*e2/8 + 3*e4/32 + 45*e6/1024) * Math.sin(2*phi)
+              + (15*e4/256 + 45*e6/1024) * Math.sin(4*phi) - (35*e6/3072) * Math.sin(6*phi));
+    var x = 500000 + k0 * N * (A + (1 - T + C) * Math.pow(A, 3) / 6 + (5 - 18*T + T*T + 72*C - 58*ep2) * Math.pow(A, 5) / 120);
+    var y = k0 * (M + N * t * (A*A/2 + (5 - T + 9*C + 4*C*C) * Math.pow(A, 4) / 24
+              + (61 - 58*T + T*T + 600*C - 330*ep2) * Math.pow(A, 6) / 720));
+    return [x, y];
+  }
+  function dzAt(p, latlng) {
+    var xy = toUTM11(latlng.lat, latlng.lng), x = xy[0], y = xy[1];
+    var c = getChunk(p, Math.floor(x / 1000) * 1000, Math.floor(y / 1000) * 1000);
+    if (c === 'loading') return { xy: xy, s: 'loading' };
+    if (c === 'none') return { xy: xy, s: 'nodata' };
+    var i = Math.floor(c.y0 - y), j = Math.floor(x - c.x0);
+    if (i < 0 || j < 0 || i >= c.nr || j >= c.nc) return { xy: xy, s: 'nodata' };
+    var q = c.v[i * c.nc + j];
+    return q === -32768 ? { xy: xy, s: 'nodata' } : { xy: xy, s: 'ok', v: q / 1000 };
+  }
+
+  var probeOn = false, probeHover = null, probePin = null, probeMarker = null;
+  var probeNames = { BA: 'Pre-fire to post-fire', BAu: 'Pre-fire to post-fire (unsmoothed)', CB: 'Post-fire to post-storm', DC: 'Subsequent storms (Feb 2025 to Feb 2026)' };
+  function activePeriod() {
+    var p = activeOverlay === lidarBA ? (baSmooth ? 'BA' : 'BAu') : activeOverlay === lidarCB ? 'CB' : activeOverlay === lidarDC ? 'DC' : null;
+    return p && p !== 'BAu' && s4 ? p + '_S4' : p;
+  }
+  function fmtVal(r) {
+    if (r.s === 'loading') return 'loading…';
+    if (r.s === 'nodata') return 'no data';
+    return (r.v >= 0 ? '+' : '−') + Math.abs(r.v).toFixed(3) + ' m';
+  }
+  function refreshProbe() {
+    var el = document.getElementById('probeBody');
+    if (!el) return;
+    var p = activePeriod();
+    if (!p) { el.innerHTML = '<div class="pv-note">Select an elevation-change layer.</div>'; return; }
+    var h = '<div class="pv-title">' + probeNames[p.replace('_S4', '')] + '</div>';
+    if (probeHover) { var r = dzAt(p, probeHover); h += '<div class="pv-row"><span>Cursor</span><span class="pv-val">' + fmtVal(r) + '</span></div>'; }
+    if (probePin) {
+      var q = dzAt(p, probePin);
+      h += '<div class="pv-row"><span>Pin</span><span class="pv-val">' + fmtVal(q) + '</span></div>' +
+           '<div class="pv-note">E ' + q.xy[0].toFixed(1) + ', N ' + q.xy[1].toFixed(1) + ' (UTM 11N)</div>';
+    }
+    if (!probeHover && !probePin) h += '<div class="pv-note">Hover over the map, or click to drop a pin.</div>';
+    h += '<div class="pv-note">' + (p === 'BAu' ? 'Unsmoothed 1 m cell mean of the change at 2023 ground points.'
+                                           : 'Values at 1 m resolution; small filled gaps are interpolated.') + '</div>';
+    el.innerHTML = h;
+  }
+
+  var probePanel = L.control({ position: 'bottomleft' });   // bottom left (the opacity box is at the top)
+  probePanel.onAdd = function () {
+    var div = L.DomUtil.create('div', 'probe-panel');
+    div.innerHTML = '<div id="probeBody"></div>';
+    L.DomEvent.disableClickPropagation(div);
+    return div;
+  };
+
+  var probeBtn = L.control({ position: 'topleft' });
+  probeBtn.onAdd = function () {
+    var div = L.DomUtil.create('div', 'leaflet-bar probe-btn');
+    var a = L.DomUtil.create('a', '', div);
+    a.href = '#'; a.title = 'Show elevation-change values'; a.setAttribute('role', 'button');
+    a.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round">' +
+      '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>';
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.on(a, 'click', function (e) { L.DomEvent.preventDefault(e); setProbe(!probeOn); a.classList.toggle('active', probeOn); });
+    return div;
+  };
+  probeBtn.addTo(map);
+  map.zoomControl.getContainer().after(probeBtn.getContainer());   // place it directly under the zoom buttons
+
+  function setProbe(on) {
+    probeOn = on;
+    map.getContainer().classList.toggle('probing', on);
+    if (on) { probePanel.addTo(map); refreshProbe(); }
+    else {
+      probePanel.remove(); probeHover = probePin = null;
+      if (probeMarker) { map.removeLayer(probeMarker); probeMarker = null; }
+    }
+  }
+  map.on('mousemove', function (e) { if (probeOn) { probeHover = e.latlng; refreshProbe(); } });
+  map.on('mouseout', function () { if (probeOn) { probeHover = null; refreshProbe(); } });
+  map.on('click', function (e) {
+    if (!probeOn) return;
+    probePin = e.latlng;
+    if (!probeMarker) probeMarker = L.circleMarker(e.latlng, { radius: 5, color: '#000', weight: 2, fillColor: '#ff0', fillOpacity: 1 }).addTo(map);
+    else probeMarker.setLatLng(e.latlng);
+    refreshProbe();
+  });
+  map.on('overlayadd overlayremove', refreshProbe);
 </script>
 </body>
 </html>
